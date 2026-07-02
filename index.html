@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI 생기부 작성 보조 도구</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="page-shell header-inner">
+        <div>
+          <p class="eyebrow">국어 과목 세부능력 및 특기사항 초안 작성</p>
+          <h1>AI 생기부 작성 보조 도구</h1>
+        </div>
+        <div class="status-pill">GitHub Pages + Google Apps Script</div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      <section class="notice notice-warning" aria-label="중요 안내">
+        이 도구는 교사용 생기부 과세특 작성 보조 도구입니다. 학생 실명, 주민등록번호, 연락처, 건강 정보, 가정사 등 민감정보를 입력하지 마세요.
+        생성된 문장은 교사가 반드시 검토·수정한 뒤 활용해야 합니다.
+      </section>
+
+      <nav class="tabs" aria-label="기능 탭">
+        <button class="tab-button active" type="button" data-tab="single">한 명 작성</button>
+        <button class="tab-button" type="button" data-tab="batch">여러 명 일괄 작성</button>
+        <button class="tab-button" type="button" data-tab="check">문장 점검</button>
+        <button class="tab-button" type="button" data-tab="guide">사용 안내</button>
+      </nav>
+
+      <section class="tab-panel active" id="tab-single">
+        <div class="layout-grid">
+          <section class="panel">
+            <div class="panel-title-row">
+              <div>
+                <h2>학생 특징</h2>
+                <p>이름 없이 관찰 가능한 행동, 산출물, 수업 참여 방식만 입력하세요.</p>
+              </div>
+            </div>
+            <label for="singleStudentFeatures">학생 특징</label>
+            <textarea id="singleStudentFeatures" rows="7" placeholder="예) 발표에는 다소 소극적이나 모둠 활동에서 자료 정리 역할을 꾸준히 수행함. 친구의 의견을 경청하고 자신의 부족한 부분을 보완하려는 태도를 보임."></textarea>
+          </section>
+
+          <section class="panel">
+            <div class="panel-title-row">
+              <div>
+                <h2>작성 옵션</h2>
+                <p>분량, 문체, 초점, 진학·진로 반영 정도를 정합니다.</p>
+              </div>
+            </div>
+            <div class="form-grid two">
+              <label>
+                진학·진로 옵션
+                <select id="singleCareer"></select>
+              </label>
+              <label>
+                분량
+                <select id="singleLength">
+                  <option>보통</option>
+                  <option>짧게</option>
+                  <option>풍부하게</option>
+                </select>
+              </label>
+              <label>
+                문체
+                <select id="singleStyle">
+                  <option>명사형 종결</option>
+                  <option>자연스러운 문장형</option>
+                </select>
+              </label>
+              <label>
+                초점
+                <select id="singleFocus">
+                  <option>관찰 사실 중심</option>
+                  <option>진로 연계 약하게</option>
+                  <option>진로 연계 강하게</option>
+                </select>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-title-row">
+            <div>
+              <h2>성취기준과 관련 활동</h2>
+              <p>각 성취기준과 관련 활동은 한 세트로 연결됩니다. 관련 활동이 없으면 비워 두세요.</p>
+            </div>
+            <div class="inline-controls">
+              <button class="secondary" id="singleAddOne" type="button">+ 1개 추가</button>
+              <label class="compact-label">
+                추가할 개수
+                <input id="singleAddCount" type="number" min="1" max="20" value="3">
+              </label>
+              <button class="secondary" id="singleAddMany" type="button">한 번에 추가</button>
+            </div>
+          </div>
+          <div class="stack" id="singlePairs"></div>
+        </section>
+
+        <section class="panel result-panel">
+          <div class="panel-title-row">
+            <div>
+              <h2>결과</h2>
+              <p>초안은 반드시 교사가 검토하고 학생 사실 관계에 맞게 수정하세요.</p>
+            </div>
+            <div class="button-row">
+              <button id="singleGenerate" type="button">초안 생성</button>
+              <button class="secondary" id="singleCheck" type="button">지양 표현 점검</button>
+              <button class="secondary" id="singleRevise" type="button">점검 기준으로 수정</button>
+              <button class="secondary" id="singleCopy" type="button">결과 복사</button>
+              <button class="danger" id="singleReset" type="button">입력 초기화</button>
+            </div>
+          </div>
+          <textarea id="singleResult" rows="8" placeholder="생성된 과세특 초안이 여기에 표시됩니다."></textarea>
+          <div class="issue-list" id="singleIssues" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <section class="tab-panel" id="tab-batch">
+        <section class="panel">
+          <div class="panel-title-row">
+            <div>
+              <h2>공통 교과 정보</h2>
+              <p>학기 중 다룬 전체 범위를 입력합니다. 학생별 결과에는 일부만 선별 반영됩니다.</p>
+            </div>
+            <button class="secondary" id="loadSample" type="button">샘플 불러오기</button>
+          </div>
+          <div class="form-grid two">
+            <label>
+              과목
+              <input id="batchSubject" type="text" value="국어">
+            </label>
+            <label>
+              대상 학년
+              <input id="batchGrade" type="text" value="1학년">
+            </label>
+          </div>
+          <label for="batchUnits">대단원 영역</label>
+          <textarea id="batchUnits" rows="4" placeholder="예) 깊이 감상하고 넓게 표현하기, 상호 작용적 매체를 분석하기, 글 속에 숨은 생각 찾기"></textarea>
+        </section>
+
+        <div class="layout-grid">
+          <section class="panel">
+            <div class="panel-title-row">
+              <div>
+                <h2>성취기준 풀</h2>
+                <p>모든 학생에게 전부 넣지 않고 학생별로 선별합니다.</p>
+              </div>
+            </div>
+            <div class="stack" id="batchStandards"></div>
+            <div class="inline-controls below">
+              <button class="secondary" id="batchStandardAddOne" type="button">+ 1개 추가</button>
+              <label class="compact-label">
+                추가할 개수
+                <input id="batchStandardAddCount" type="number" min="1" max="30" value="3">
+              </label>
+              <button class="secondary" id="batchStandardAddMany" type="button">한 번에 추가</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-title-row">
+              <div>
+                <h2>수업 활동 풀</h2>
+                <p>줄바꿈 또는 쉼표로 여러 활동을 입력할 수 있습니다.</p>
+              </div>
+            </div>
+            <textarea id="batchActivities" rows="13" placeholder="예) 비유와 상징을 활용하여 시 창작하기, 상호 작용적 매체의 소통 맥락과 소통 방식 분석하기, 단어의 짜임에 대한 이해를 바탕으로 자연과 관련된 새말 만들기"></textarea>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-title-row">
+            <div>
+              <h2>구글시트/엑셀 붙여넣기</h2>
+              <p>탭으로 구분된 표 데이터를 붙여넣으면 학생별 정보 표에 반영합니다.</p>
+            </div>
+            <button class="secondary" id="applyPaste" type="button">붙여넣기 반영</button>
+          </div>
+          <textarea id="pasteArea" rows="5" placeholder="번호	학업수준	학생특징	개별활동예시	진로및관심사	진학옵션"></textarea>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title-row">
+            <div>
+              <h2>학생별 정보</h2>
+              <p>실명과 민감정보 없이 번호, 학업수준, 특징, 개별 활동 예시를 입력합니다.</p>
+            </div>
+            <div class="button-row">
+              <button class="secondary" id="addStudentOne" type="button">학생 1명 추가</button>
+              <button class="secondary" id="addStudentFive" type="button">학생 5명 추가</button>
+              <button class="danger" id="removeEmptyStudents" type="button">빈 행 삭제</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="student-table">
+              <thead>
+                <tr>
+                  <th>번호</th>
+                  <th>학업수준</th>
+                  <th>학생 특징</th>
+                  <th>개별 활동 예시</th>
+                  <th>진로/관심</th>
+                  <th>진학 옵션</th>
+                  <th>삭제</th>
+                </tr>
+              </thead>
+              <tbody id="studentsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title-row">
+            <div>
+              <h2>일괄 출력 옵션</h2>
+              <p>학생 수가 많으면 선택한 생성 단위로 나누어 요청합니다.</p>
+            </div>
+          </div>
+          <div class="form-grid five">
+            <label>
+              분량
+              <select id="batchLength">
+                <option>보통</option>
+                <option>짧게</option>
+                <option>풍부하게</option>
+              </select>
+            </label>
+            <label>
+              문장 중복 방지
+              <select id="batchVariety">
+                <option>보통</option>
+                <option>강하게</option>
+                <option>매우 강하게</option>
+              </select>
+            </label>
+            <label>
+              진로 반영
+              <select id="batchCareerWeight">
+                <option>약하게</option>
+                <option>없음</option>
+                <option>보통</option>
+                <option>강하게</option>
+              </select>
+            </label>
+            <label>
+              출력 정렬
+              <select id="batchSort">
+                <option>번호순</option>
+                <option>수준별 묶기</option>
+              </select>
+            </label>
+            <label>
+              생성 단위
+              <select id="batchSize">
+                <option value="10">10명</option>
+                <option value="5">5명</option>
+                <option value="12">12명</option>
+              </select>
+            </label>
+          </div>
+          <div class="button-row top-gap">
+            <button id="batchGenerate" type="button">일괄 생성</button>
+            <button class="secondary" id="batchCopyAll" type="button">전체 결과 복사</button>
+            <button class="secondary" id="viewByLevel" type="button">수준별로 보기</button>
+            <button class="secondary" id="viewByNumber" type="button">번호순으로 보기</button>
+            <button class="secondary" id="batchDuplicateCheck" type="button">중복도 점검</button>
+            <button class="danger" id="batchReset" type="button">입력 초기화</button>
+          </div>
+          <div class="small-status" id="batchStatus" aria-live="polite"></div>
+          <div class="issue-list" id="duplicateReport"></div>
+        </section>
+
+        <section class="results-grid" id="batchResults" aria-live="polite"></section>
+      </section>
+
+      <section class="tab-panel" id="tab-check">
+        <section class="panel">
+          <div class="panel-title-row">
+            <div>
+              <h2>문장 점검</h2>
+              <p>추상적이거나 관찰 가능성이 낮은 표현을 점검하고 수정 방향을 확인합니다.</p>
+            </div>
+            <div class="button-row">
+              <button id="checkRun" type="button">지양 표현 점검</button>
+              <button class="secondary" id="checkRevise" type="button">관찰 가능 표현으로 수정</button>
+              <button class="secondary" id="checkCopy" type="button">복사</button>
+            </div>
+          </div>
+          <textarea id="checkText" rows="9" placeholder="점검할 문장을 입력하세요."></textarea>
+          <div class="issue-list" id="checkIssues" aria-live="polite"></div>
+          <label for="checkRevised">수정 예시</label>
+          <textarea id="checkRevised" rows="7" placeholder="수정 결과가 여기에 표시됩니다."></textarea>
+        </section>
+      </section>
+
+      <section class="tab-panel" id="tab-guide">
+        <section class="panel guide-panel">
+          <h2>사용 안내</h2>
+          <ul>
+            <li>학생 실명, 주민등록번호, 연락처, 건강 정보, 가정사 등 민감정보를 입력하지 마세요.</li>
+            <li>생성 결과는 초안이며, 교사가 반드시 검토하고 사실 관계에 맞게 수정해야 합니다.</li>
+            <li>학생별 개별 활동 예시가 많을수록 결과가 구체적이고 문장 중복이 줄어듭니다.</li>
+            <li>일괄 생성은 10~12명 단위가 안정적입니다.</li>
+            <li>성취기준 풀과 수업 활동 풀은 전체 목록이며, 학생별 결과에는 일부만 반영됩니다.</li>
+            <li>OpenAI API 키는 Google Apps Script의 Script Properties에 넣고 절대 GitHub에 올리지 마세요.</li>
+          </ul>
+        </section>
+      </section>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>
